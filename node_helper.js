@@ -1,9 +1,11 @@
 var NodeHelper = require("node_helper");
-const sqlite3 = require('sqlite3').verbose();
+const { DatabaseSync } = require('node:sqlite');
 var https = require('https');
 const fs = require('fs');
+const path = require('path');
+const { pipeline } = require('stream/promises');
 var protobuf = require("protobufjs");
-const decompress = require('decompress');
+const yauzl = require('yauzl');
 
 let db = null;
 
@@ -194,13 +196,30 @@ module.exports = NodeHelper.create({
 		return customPromise;
 	},
 
-	openDatabase(path) {
-		db = new sqlite3.Database(path, sqlite3.OPEN_READ, (err) => {
-			if (err)
-				console.error(err.message);
-			else
-				console.log('Connected to the NextTrain database.');
-		});
+	//Only the GTFS tables (plain *.txt names) are written, so an archive cannot place files elsewhere
+	async extractGTFS(zipPath, destination) {
+		const zip = await yauzl.openPromise(zipPath);
+		try {
+			for await (const entry of zip.eachEntry()) {
+				if (!/^[a-z_]+\.txt$/.test(entry.fileName))
+					continue;
+				await pipeline(
+					await zip.openReadStreamPromise(entry),
+					fs.createWriteStream(path.join(destination, entry.fileName))
+				);
+			}
+		} finally {
+			zip.close();
+		}
+	},
+
+	openDatabase(dbPath) {
+		try {
+			db = new DatabaseSync(dbPath, { readOnly: true });
+			console.log('Connected to the NextTrain database.');
+		} catch (err) {
+			console.error(err.message);
+		}
 	},
 
 	writeDBMeta() {
@@ -219,25 +238,21 @@ module.exports = NodeHelper.create({
 	updateGTFSData()
 	{
 		this.downloadGTFSData().then(() => {
-			decompress('./modules/NextTrains/temp/StaticGTFS.zip', './modules/NextTrains/temp').then(() => {
+			this.extractGTFS('./modules/NextTrains/temp/StaticGTFS.zip', './modules/NextTrains/temp').then(() => {
 
 				if(db != null)
 				{
-					db.close(() => {
-						this.buildDatabase().then(() => {
-							this.openDatabase(this.dbPath);
-						});
-					});
+					db.close();
+					db = null;
 				}
-				else
-				{	
-					this.buildDatabase().then(() => {
-						this.openDatabase(this.dbPath);
-					});
-				}
+				this.buildDatabase().then(() => {
+					this.openDatabase(this.dbPath);
+				});
 				this.writeDBMeta();
 
-			})
+			}).catch((err) => {
+				console.error(err);
+			});
 		});	
 	},
 
@@ -318,7 +333,10 @@ module.exports = NodeHelper.create({
 		const customPromise = new Promise((resolve, reject) => {
 
 			if(db == null)
+			{
 				reject("Error: Database has not loaded");
+				return;
+			}
 
 			let sql = `
 				SELECT * 
@@ -354,12 +372,7 @@ module.exports = NodeHelper.create({
 				console.log(`Now day ${day}`)
 				console.info(params)
 				console.info(sql)
-				db.all(sql, params, (err, trains) => {
-				  if (err) {
-					  console.error(err.message);
-					}
-					resolve(trains);
-				});
+				resolve(db.prepare(sql).all(...params)); //A failed query rejects the promise
 		});
 
 		return customPromise;

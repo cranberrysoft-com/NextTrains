@@ -14,9 +14,9 @@ A MagicMirror module that displays when Sydney trains depart from a selected sta
 
 ### Linux 
   1. Clone this repository into your MagicMirror/modules directory.
-  2. ```sudo apt-get install libsqlite3-dev```
+  2. Check that Node.js is 22.13 or newer (the module uses its built-in SQLite)
   3. cd into MagicMirror/modules/NextTrains directory folder
-  4. ```npm install sqlite3 --build-from-source --sqlite=/usr```
+  4. ```npm ci --omit=dev```
   5. ```sudo apt-get install sqlite3```
   6. Create an account on [Transport NSW OpenData](https://opendata.transport.nsw.gov.au/)
   7. Create an application and obtain an API key from [Transport NSW OpenData Applications](https://opendata.transport.nsw.gov.au/applications)

@@ -147,7 +147,8 @@ tbl_trips='CREATE TABLE trips (
 	shape_id INTEGER
 	wheelchair_accessible INTEGER DEFAULT 0
 	bikes_allowed INTEGER DEFAULT 0
-	
+	vehicle_category_id TEXT
+
 	FOREIGN KEY (route_id) 		REFERENCES routes (route_id) 			ON DELETE NO ACTION ON UPDATE NO ACTION
 	FOREIGN KEY (service_id) 	REFERENCES calendar_dates (service_id) 	ON DELETE NO ACTION ON UPDATE NO ACTION
 	FOREIGN KEY (shape_id) 		REFERENCES shapes (shape_id) 			ON DELETE NO ACTION ON UPDATE NO ACTION
@@ -232,6 +233,8 @@ idx_all='CREATE UNIQUE INDEX idx_agency_id 	ON agency (agency_id);
 	CREATE INDEX idx_arrival_time 			ON stop_times (arrival_time);
 	CREATE INDEX idx_date 					ON calendar_dates (date);
 	CREATE INDEX idx_stop_name 				ON stops (stop_name);
+	CREATE INDEX idx_stop_times_stop_id 	ON stop_times (stop_id);
+	CREATE INDEX idx_trips_trip_id 			ON trips (trip_id);
 	CREATE INDEX idx_shape_id 				ON shapes (shape_id, shape_pt_sequence);
 	CREATE UNIQUE INDEX idx_service_id_cal 	ON calendar (service_id);
 	CREATE UNIQUE INDEX idx_level_id 		ON levels (level_id);
